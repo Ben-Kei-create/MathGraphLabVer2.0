@@ -91,6 +91,7 @@ struct AnalysisOverlayView: View {
     ) {
         for point in intersections {
             let screenPos = coordSystem.screenPosition(mathX: point.x, mathY: point.y)
+            guard coordSystem.isFiniteScreenPoint(screenPos) else { continue }
             
             // Draw outer glow
             let glowCircle = Circle()
@@ -139,6 +140,7 @@ struct AnalysisOverlayView: View {
 
         for point in intersections {
             let screenPos = coordSystem.screenPosition(mathX: point.x, mathY: point.y)
+            guard coordSystem.isFiniteScreenPoint(screenPos) else { continue }
             let labelCenter = CGPoint(x: screenPos.x, y: screenPos.y - labelOffsetAbovePoint)
             let coordString = formatCoordinate(x: point.x, y: point.y, mode: mode)
 
@@ -181,6 +183,7 @@ struct AnalysisOverlayView: View {
         for point in intersections {
             let topPoint = coordSystem.screenPosition(mathX: point.x, mathY: point.y)
             let bottomPoint = coordSystem.screenPosition(mathX: point.x, mathY: 0)
+            guard coordSystem.isFiniteScreenPoint(topPoint), coordSystem.isFiniteScreenPoint(bottomPoint) else { continue }
             
             var path = Path()
             path.move(to: topPoint)
@@ -209,6 +212,9 @@ struct AnalysisOverlayView: View {
         let p1 = coordSystem.screenPosition(mathX: triangle.p1.x, mathY: triangle.p1.y)
         let p2 = coordSystem.screenPosition(mathX: triangle.p2.x, mathY: triangle.p2.y)
         let p3 = coordSystem.screenPosition(mathX: triangle.p3.x, mathY: triangle.p3.y)
+        guard coordSystem.isFiniteScreenPoint(p1),
+              coordSystem.isFiniteScreenPoint(p2),
+              coordSystem.isFiniteScreenPoint(p3) else { return }
 
         // 塗りつぶし
         var fillPath = Path()
@@ -288,12 +294,21 @@ struct AnalysisOverlayView: View {
 
     /// 小数を分数表記に変換（教科書風）。整数はそのまま、それ以外は 1/100 単位で約分。
     private static func fractionString(for value: Double) -> String {
+        guard value.isFinite else { return "—" }
         let tol = 1e-6
         if abs(value - value.rounded()) < tol {
-            return "\(Int(value.rounded()))"
+            let rounded = value.rounded()
+            guard rounded >= Double(Int.min), rounded <= Double(Int.max) else {
+                return String(format: "%.2f", value)
+            }
+            return "\(Int(rounded))"
         }
         let sign: Int = value < 0 ? -1 : 1
-        let a = Int(round(abs(value) * 100))
+        let scaled = abs(value) * 100
+        guard scaled.isFinite, scaled <= Double(Int.max) else {
+            return String(format: "%.2f", value)
+        }
+        let a = Int(round(scaled))
         let b = 100
         let g = gcd(a, b)
         let num = sign * (a / g)

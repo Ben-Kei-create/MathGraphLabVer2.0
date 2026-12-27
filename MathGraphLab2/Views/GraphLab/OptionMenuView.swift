@@ -10,6 +10,7 @@ import SwiftUI
 
 struct OptionMenuView: View {
     @EnvironmentObject var appState: AppState
+    @State private var isShowingSettings = false
 
     var body: some View {
         Menu {
@@ -28,7 +29,17 @@ struct OptionMenuView: View {
 
             // MARK: - システム (System)
             Section {
-                Link(destination: URL(string: "https://your-site.com/privacy")!) {
+                Button {
+                    isShowingSettings = true
+                } label: {
+                    Label("設定とこのアプリについて", systemImage: "gearshape")
+                }
+
+                Link(destination: AppLinks.support) {
+                    Label("サポート", systemImage: "questionmark.circle")
+                }
+
+                Link(destination: AppLinks.privacy) {
                     Label("プライバシーポリシー", systemImage: "doc.text")
                 }
             } header: {
@@ -54,6 +65,10 @@ struct OptionMenuView: View {
                 .background(.ultraThinMaterial)
                 .clipShape(Circle())
                 .shadow(radius: 4)
+        }
+        .sheet(isPresented: $isShowingSettings) {
+            SettingsView()
+                .environmentObject(appState)
         }
     }
 }

@@ -11,7 +11,10 @@ import GoogleMobileAds
 // MARK: - App Delegate for Orientation Lock
 class AppDelegate: NSObject, UIApplicationDelegate {
     func application(_ application: UIApplication, supportedInterfaceOrientationsFor window: UIWindow?) -> UIInterfaceOrientationMask {
-        return .portrait
+        if UIDevice.current.userInterfaceIdiom == .pad {
+            return .all
+        }
+        return [.portrait, .landscapeLeft, .landscapeRight]
     }
 }
 

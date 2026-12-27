@@ -117,47 +117,49 @@ struct MovingPointOverlayView: View {
                 let point = system.screenPosition(mathX: t, mathY: y)
                 let axisOrigin = system.screenPosition(mathX: 0, mathY: 0)
 
-                ZStack {
-                    Path { path in
-                        path.move(to: point)
-                        path.addLine(to: CGPoint(x: point.x, y: axisOrigin.y))
-                    }
-                    .stroke(
-                        pointColor.opacity(0.85),
-                        style: StrokeStyle(lineWidth: 1.5, dash: [5, 4])
-                    )
-
-                    Path { path in
-                        path.move(to: point)
-                        path.addLine(to: CGPoint(x: axisOrigin.x, y: point.y))
-                    }
-                    .stroke(
-                        pointColor.opacity(0.85),
-                        style: StrokeStyle(lineWidth: 1.5, dash: [5, 4])
-                    )
-
-                    Circle()
-                        .fill(pointColor)
-                        .frame(width: 14, height: 14)
-                        .overlay(
-                            Circle()
-                                .stroke(Color.white.opacity(0.95), lineWidth: 2)
+                if t.isFinite, y.isFinite, system.isFiniteScreenPoint(point), system.isFiniteScreenPoint(axisOrigin) {
+                    ZStack {
+                        Path { path in
+                            path.move(to: point)
+                            path.addLine(to: CGPoint(x: point.x, y: axisOrigin.y))
+                        }
+                        .stroke(
+                            pointColor.opacity(0.85),
+                            style: StrokeStyle(lineWidth: 1.5, dash: [5, 4])
                         )
-                        .position(point)
 
-                    Text(String(format: "(%.2f, %.2f)", t, y))
-                        .font(.system(size: 12, weight: .semibold, design: .rounded))
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 4)
-                        .background(.ultraThinMaterial)
-                        .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 8, style: .continuous)
-                                .stroke(pointColor.opacity(0.45), lineWidth: 1)
+                        Path { path in
+                            path.move(to: point)
+                            path.addLine(to: CGPoint(x: axisOrigin.x, y: point.y))
+                        }
+                        .stroke(
+                            pointColor.opacity(0.85),
+                            style: StrokeStyle(lineWidth: 1.5, dash: [5, 4])
                         )
-                        .position(x: point.x + 52, y: point.y - 22)
+
+                        Circle()
+                            .fill(pointColor)
+                            .frame(width: 14, height: 14)
+                            .overlay(
+                                Circle()
+                                    .stroke(Color.white.opacity(0.95), lineWidth: 2)
+                            )
+                            .position(point)
+
+                        Text(String(format: "(%.2f, %.2f)", t, y))
+                            .font(.system(size: 12, weight: .semibold, design: .rounded))
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 4)
+                            .background(.ultraThinMaterial)
+                            .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                    .stroke(pointColor.opacity(0.45), lineWidth: 1)
+                            )
+                            .position(x: point.x + 52, y: point.y - 22)
+                    }
+                    .animation(.easeInOut(duration: 0.12), value: appState.movingPointT)
                 }
-                .animation(.easeInOut(duration: 0.12), value: appState.movingPointT)
             }
         }
         .allowsHitTesting(false)
@@ -261,7 +263,9 @@ struct DrawingCanvasView: UIViewRepresentable {
     @Binding var canvasView: PKCanvasView
     @Binding var isDrawingMode: Bool
 
-    private let toolPicker = PKToolPicker()
+    func makeCoordinator() -> Coordinator {
+        Coordinator()
+    }
 
     func makeUIView(context: Context) -> PKCanvasView {
         canvasView.backgroundColor = .clear
@@ -272,6 +276,7 @@ struct DrawingCanvasView: UIViewRepresentable {
 
     func updateUIView(_ uiView: PKCanvasView, context: Context) {
         uiView.isUserInteractionEnabled = isDrawingMode
+        let toolPicker = context.coordinator.toolPicker
 
         if isDrawingMode {
             toolPicker.setVisible(true, forFirstResponder: uiView)
@@ -282,6 +287,10 @@ struct DrawingCanvasView: UIViewRepresentable {
             toolPicker.removeObserver(uiView)
             uiView.resignFirstResponder()
         }
+    }
+
+    final class Coordinator {
+        let toolPicker = PKToolPicker()
     }
 }
 

@@ -7,9 +7,17 @@ import SwiftUI
 import Combine
 import PencilKit
 
+enum AppLinks {
+    static let marketing = URL(string: "https://www.givetex.org/apps/mathgraphlab/")!
+    static let support = URL(string: "https://www.givetex.org/apps/mathgraphlab/support/")!
+    static let privacy = URL(string: "https://www.givetex.org/apps/mathgraphlab/privacy/")!
+}
+
 // MARK: - App State
 final class AppState: ObservableObject {
     static let maxMarkedPoints: Int = 4
+    static let minZoomScale: CGFloat = 0.5
+    static let maxZoomScale: CGFloat = 5.0
     
     // MARK: - Enums (クラス内で定義して管理を楽にする)
     
@@ -58,8 +66,25 @@ final class AppState: ObservableObject {
     @Published var isGeometryModeEnabled: Bool = false
     @Published var geometryElements: [GeometryElement] = []
     @Published var markedPoints: [MarkedPoint] = []
-    @Published var zoomScale: CGFloat = 1.0
-    @Published var panOffset: CGSize = .zero
+    @Published var zoomScale: CGFloat = 1.0 {
+        didSet {
+            if !zoomScale.isFinite {
+                zoomScale = 1.0
+            } else {
+                let clamped = min(max(zoomScale, Self.minZoomScale), Self.maxZoomScale)
+                if clamped != zoomScale {
+                    zoomScale = clamped
+                }
+            }
+        }
+    }
+    @Published var panOffset: CGSize = .zero {
+        didSet {
+            if !panOffset.width.isFinite || !panOffset.height.isFinite {
+                panOffset = .zero
+            }
+        }
+    }
     @Published var showDistances: Bool = false
     @Published var isLineFromPoints: Bool = false
     @Published var movingPointT: Double = 0.0
@@ -168,8 +193,9 @@ final class AppState: ObservableObject {
     func createLineFromPoints() {
         guard markedPoints.count >= 2 else { return }
         let p1 = markedPoints[0], p2 = markedPoints[1]
-        if p1.x == p2.x { return }
+        guard abs(p2.x - p1.x) > 1e-10 else { return }
         let m = (p2.y - p1.y) / (p2.x - p1.x)
+        guard m.isFinite else { return }
         let n = p1.y - m * p1.x
         updateLineM(m)
         updateLineN(n)

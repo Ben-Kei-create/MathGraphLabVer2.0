@@ -87,6 +87,10 @@ struct LocusOverlayView: View {
             let mx = (t + ax) / 2.0
             let my = (py + ay) / 2.0
             let point = system.screenPosition(mathX: mx, mathY: my)
+            guard mx.isFinite, my.isFinite, system.isFiniteScreenPoint(point) else {
+                isFirstPoint = true
+                continue
+            }
 
             if isFirstPoint {
                 path.move(to: point)

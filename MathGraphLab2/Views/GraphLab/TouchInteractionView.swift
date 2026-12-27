@@ -39,8 +39,10 @@ struct TouchInteractionView: View {
                             .onChanged { scale in
                                 let delta = scale / currentScale
                                 currentScale = scale
+                                guard delta.isFinite, delta > 0 else { return }
                                 let newZoom = appState.zoomScale * delta
-                                appState.zoomScale = min(max(newZoom, 0.5), 5.0)
+                                guard newZoom.isFinite else { return }
+                                appState.zoomScale = min(max(newZoom, AppState.minZoomScale), AppState.maxZoomScale)
                             }
                             .onEnded { _ in
                                 currentScale = 1.0
