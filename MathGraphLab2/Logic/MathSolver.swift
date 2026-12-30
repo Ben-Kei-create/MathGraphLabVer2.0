@@ -57,6 +57,7 @@ enum MathSolver {
             }
             let x = (q - n) / m
             let y = q
+            guard x.isFinite, y.isFinite else { return [] }
             return [IntersectionPoint(x: x, y: y)]
         }
         
@@ -85,6 +86,7 @@ enum MathSolver {
         if abs(discriminant) < 1e-10 {
             let x = -B / (2.0 * A)
             let y = line.evaluate(at: x)
+            guard x.isFinite, y.isFinite else { return [] }
             return [IntersectionPoint(x: x, y: y)]
         }
         
@@ -99,6 +101,7 @@ enum MathSolver {
         // (more numerically stable than using parabola equation)
         let y1 = line.evaluate(at: x1)
         let y2 = line.evaluate(at: x2)
+        guard x1.isFinite, y1.isFinite, x2.isFinite, y2.isFinite else { return [] }
         
         // Create intersection points
         let point1 = IntersectionPoint(x: x1, y: y1)

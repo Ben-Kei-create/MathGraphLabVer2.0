@@ -17,6 +17,7 @@ extension Double {
     
     /// Rounds to the nearest multiple of a given value (snap)
     func rounded(toNearest multiple: Double) -> Double {
+        guard multiple.isFinite, abs(multiple) > 0 else { return self }
         return (self / multiple).rounded() * multiple
     }
 }

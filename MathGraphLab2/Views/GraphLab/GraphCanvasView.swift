@@ -15,6 +15,7 @@ struct GraphCanvasView: View {
     var body: some View {
         GeometryReader { geometry in
             Canvas { context, size in
+                guard size.width > 0, size.height > 0 else { return }
                 let system = CoordinateSystem(
                     size: size,
                     zoomScale: appState.zoomScale,
@@ -47,6 +48,7 @@ struct GraphCanvasView: View {
     
     private func drawAxes(context: GraphicsContext, system: CoordinateSystem, size: CGSize) {
         let center = system.screenPosition(mathX: 0, mathY: 0)
+        guard center.x.isFinite, center.y.isFinite else { return }
         
         // 背景テーマに合わせた色（黒板なら白、ライトなら黒）
         let axisColor: Color = (appState.appTheme == .light) ? .black : .white
@@ -67,41 +69,42 @@ struct GraphCanvasView: View {
         // 現在の表示範囲
         let topLeft = system.mathPosition(from: CGPoint(x: 0, y: 0))
         let bottomRight = system.mathPosition(from: CGPoint(x: size.width, y: size.height))
-        
-        let startX = Int(floor(topLeft.x))
-        let endX = Int(ceil(bottomRight.x))
-        let startY = Int(floor(bottomRight.y))
-        let endY = Int(ceil(topLeft.y))
-        
+
         // --- X軸: 目盛りと数字を一箇所で描画 ---
-        for i in startX...endX {
-            if i == 0 { continue }
-            let pos = system.screenPosition(mathX: Double(i), mathY: 0)
-            
-            let tickPath = Path { p in
-                p.move(to: CGPoint(x: pos.x, y: center.y - 5))
-                p.addLine(to: CGPoint(x: pos.x, y: center.y + 5))
+        if let xTicks = system.integerTickRange(minValue: topLeft.x, maxValue: bottomRight.x) {
+            for i in xTicks {
+                if i == 0 { continue }
+                let pos = system.screenPosition(mathX: Double(i), mathY: 0)
+                guard system.isFiniteScreenPoint(pos) else { continue }
+                
+                let tickPath = Path { p in
+                    p.move(to: CGPoint(x: pos.x, y: center.y - 5))
+                    p.addLine(to: CGPoint(x: pos.x, y: center.y + 5))
+                }
+                context.stroke(tickPath, with: .color(axisColor), lineWidth: 1)
+                
+                let text = Text("\(i)").font(.system(size: 10)).foregroundColor(axisColor)
+                context.draw(text, at: CGPoint(x: pos.x, y: center.y + 15))
             }
-            context.stroke(tickPath, with: .color(axisColor), lineWidth: 1)
-            
-            let text = Text("\(i)").font(.system(size: 10)).foregroundColor(axisColor)
-            context.draw(text, at: CGPoint(x: pos.x, y: center.y + 15))
         }
         
         // --- Y軸: 目盛りと数字を一箇所（軸の左側）で描画 ---
-        for i in startY...endY {
-            if i == 0 { continue }
-            let pos = system.screenPosition(mathX: 0, mathY: Double(i))
-            
-            let tickPath = Path { p in
-                p.move(to: CGPoint(x: center.x - 5, y: pos.y))
-                p.addLine(to: CGPoint(x: center.x + 5, y: pos.y))
+        if let yTicks = system.integerTickRange(minValue: bottomRight.y, maxValue: topLeft.y) {
+            for i in yTicks {
+                if i == 0 { continue }
+                let pos = system.screenPosition(mathX: 0, mathY: Double(i))
+                guard system.isFiniteScreenPoint(pos) else { continue }
+                
+                let tickPath = Path { p in
+                    p.move(to: CGPoint(x: center.x - 5, y: pos.y))
+                    p.addLine(to: CGPoint(x: center.x + 5, y: pos.y))
+                }
+                context.stroke(tickPath, with: .color(axisColor), lineWidth: 1)
+                
+                // 数字を軸のすぐ左側に配置
+                let text = Text("\(i)").font(.system(size: 10)).foregroundColor(axisColor)
+                context.draw(text, at: CGPoint(x: center.x - 15, y: pos.y))
             }
-            context.stroke(tickPath, with: .color(axisColor), lineWidth: 1)
-            
-            // 数字を軸のすぐ左側に配置
-            let text = Text("\(i)").font(.system(size: 10)).foregroundColor(axisColor)
-            context.draw(text, at: CGPoint(x: center.x - 15, y: pos.y))
         }
         
         // 原点 0
@@ -117,14 +120,25 @@ struct GraphCanvasView: View {
     
     private func drawParabola(context: GraphicsContext, system: CoordinateSystem, parabola: Parabola, color: Color, style: StrokeStyle) {
         var path = Path()
-        let step = 2.0 / system.zoomScale
+        let zoom = (system.zoomScale.isFinite && system.zoomScale > 0) ? system.zoomScale : 1.0
+        let step = max(1.0, 2.0 / zoom)
         let width = system.size.width
         var firstPoint = true
+        guard width.isFinite, width > 0, step.isFinite, step > 0 else { return }
         
         for screenX in stride(from: 0, to: width, by: step) {
             let mathPos = system.mathPosition(from: CGPoint(x: screenX, y: 0))
-            let mathY = parabola.a * pow(mathPos.x - parabola.p, 2) + parabola.q
+            guard mathPos.x.isFinite else { continue }
+            let mathY = parabola.evaluate(at: mathPos.x)
+            guard mathY.isFinite else {
+                firstPoint = true
+                continue
+            }
             let screenPos = system.screenPosition(mathX: mathPos.x, mathY: mathY)
+            guard system.isFiniteScreenPoint(screenPos) else {
+                firstPoint = true
+                continue
+            }
             
             if screenPos.y > -1000 && screenPos.y < system.size.height + 1000 {
                 if firstPoint {
@@ -133,6 +147,8 @@ struct GraphCanvasView: View {
                 } else {
                     path.addLine(to: screenPos)
                 }
+            } else {
+                firstPoint = true
             }
         }
         context.stroke(path, with: .color(color), style: style)
@@ -149,6 +165,7 @@ struct GraphCanvasView: View {
         
         let p1 = system.screenPosition(mathX: startX, mathY: startY)
         let p2 = system.screenPosition(mathX: endX, mathY: endY)
+        guard system.isFiniteScreenPoint(p1), system.isFiniteScreenPoint(p2) else { return }
         
         let path = Path { p in
             p.move(to: p1)

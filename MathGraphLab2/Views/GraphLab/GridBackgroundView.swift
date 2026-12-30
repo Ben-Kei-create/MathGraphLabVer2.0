@@ -22,6 +22,7 @@ struct GridBackgroundView: View {
     
     var body: some View {
         Canvas { context, size in
+            guard size.width > 0, size.height > 0 else { return }
             // Get theme-specific colors
             let colors = getThemeColors()
             
@@ -46,22 +47,32 @@ struct GridBackgroundView: View {
         // Determine visible range in math coordinates
         let mathBounds = getMathBounds(for: size)
         
+        let coordSystem = CoordinateSystem(
+            size: size,
+            zoomScale: appState.zoomScale,
+            panOffset: appState.panOffset
+        )
+
         // Vertical grid lines (parallel to Y-axis)
-        var x = floor(mathBounds.minX)
-        while x <= mathBounds.maxX {
-            let screenPoint = screenPosition(mathX: x, mathY: 0, in: size)
-            path.move(to: CGPoint(x: screenPoint.x, y: 0))
-            path.addLine(to: CGPoint(x: screenPoint.x, y: size.height))
-            x += gridStep
+        if let xTicks = coordSystem.integerTickRange(minValue: mathBounds.minX, maxValue: mathBounds.maxX) {
+            for tick in xTicks {
+                let x = Double(tick)
+                let screenPoint = screenPosition(mathX: x, mathY: 0, in: size)
+                guard screenPoint.x.isFinite, screenPoint.y.isFinite else { continue }
+                path.move(to: CGPoint(x: screenPoint.x, y: 0))
+                path.addLine(to: CGPoint(x: screenPoint.x, y: size.height))
+            }
         }
         
         // Horizontal grid lines (parallel to X-axis)
-        var y = floor(mathBounds.minY)
-        while y <= mathBounds.maxY {
-            let screenPoint = screenPosition(mathX: 0, mathY: y, in: size)
-            path.move(to: CGPoint(x: 0, y: screenPoint.y))
-            path.addLine(to: CGPoint(x: size.width, y: screenPoint.y))
-            y += gridStep
+        if let yTicks = coordSystem.integerTickRange(minValue: mathBounds.minY, maxValue: mathBounds.maxY) {
+            for tick in yTicks {
+                let y = Double(tick)
+                let screenPoint = screenPosition(mathX: 0, mathY: y, in: size)
+                guard screenPoint.x.isFinite, screenPoint.y.isFinite else { continue }
+                path.move(to: CGPoint(x: 0, y: screenPoint.y))
+                path.addLine(to: CGPoint(x: size.width, y: screenPoint.y))
+            }
         }
         
         context.stroke(
@@ -76,6 +87,7 @@ struct GridBackgroundView: View {
         var path = Path()
         
         let origin = screenPosition(mathX: 0, mathY: 0, in: size)
+        guard origin.x.isFinite, origin.y.isFinite else { return }
         
         // X-axis (horizontal line through origin)
         path.move(to: CGPoint(x: 0, y: origin.y))
@@ -131,38 +143,48 @@ struct GridBackgroundView: View {
         let mathBounds = getMathBounds(for: size)
         let origin = screenPosition(mathX: 0, mathY: 0, in: size)
         
+        let coordSystem = CoordinateSystem(
+            size: size,
+            zoomScale: appState.zoomScale,
+            panOffset: appState.panOffset
+        )
+
         // X-axis labels
-        var x = floor(mathBounds.minX)
-        while x <= mathBounds.maxX {
-            guard abs(x) > 0.1 else { x += gridStep; continue } // Skip origin
-            let screenPoint = screenPosition(mathX: x, mathY: 0, in: size)
-            
-            let text = Text(String(format: "%.0f", x))
-                .font(.system(size: 10, design: .monospaced))
-                .foregroundColor(color)
-            
-            context.draw(
-                text,
-                at: CGPoint(x: screenPoint.x, y: origin.y + 15)
-            )
-            x += gridStep
+        if let xTicks = coordSystem.integerTickRange(minValue: mathBounds.minX, maxValue: mathBounds.maxX) {
+            for tick in xTicks {
+                let x = Double(tick)
+                guard abs(x) > 0.1 else { continue } // Skip origin
+                let screenPoint = screenPosition(mathX: x, mathY: 0, in: size)
+                guard screenPoint.x.isFinite, origin.y.isFinite else { continue }
+                
+                let text = Text(String(format: "%.0f", x))
+                    .font(.system(size: 10, design: .monospaced))
+                    .foregroundColor(color)
+                
+                context.draw(
+                    text,
+                    at: CGPoint(x: screenPoint.x, y: origin.y + 15)
+                )
+            }
         }
         
         // Y-axis labels
-        var y = floor(mathBounds.minY)
-        while y <= mathBounds.maxY {
-            guard abs(y) > 0.1 else { y += gridStep; continue } // Skip origin
-            let screenPoint = screenPosition(mathX: 0, mathY: y, in: size)
-            
-            let text = Text(String(format: "%.0f", y))
-                .font(.system(size: 10, design: .monospaced))
-                .foregroundColor(color)
-            
-            context.draw(
-                text,
-                at: CGPoint(x: origin.x + 20, y: screenPoint.y)
-            )
-            y += gridStep
+        if let yTicks = coordSystem.integerTickRange(minValue: mathBounds.minY, maxValue: mathBounds.maxY) {
+            for tick in yTicks {
+                let y = Double(tick)
+                guard abs(y) > 0.1 else { continue } // Skip origin
+                let screenPoint = screenPosition(mathX: 0, mathY: y, in: size)
+                guard origin.x.isFinite, screenPoint.y.isFinite else { continue }
+                
+                let text = Text(String(format: "%.0f", y))
+                    .font(.system(size: 10, design: .monospaced))
+                    .foregroundColor(color)
+                
+                context.draw(
+                    text,
+                    at: CGPoint(x: origin.x + 20, y: screenPoint.y)
+                )
+            }
         }
         
         // Draw "O" at origin
